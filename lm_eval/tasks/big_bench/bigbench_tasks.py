@@ -1,7 +1,46 @@
+import re
+
 from .bigbench_task_base import BigBenchTaskBaseGreedy
 
 
-class BroverbsProverbToHistoryTaskGreedy(BigBenchTaskBaseGreedy):
+class _BroverbsTaskGreedy(BigBenchTaskBaseGreedy):
+    VERSION = 1
+
+    @staticmethod
+    def _extract_choice(pred):
+        """Read the declared choice before any discussion of the distractors."""
+        answer = pred.rsplit("</think>", 1)[-1].strip()
+        if not answer or "<think>" in answer:
+            return ""
+
+        lines = answer.splitlines()
+        first = lines[0].strip()
+        label = re.fullmatch(
+            r"(?:(?:resposta(?: correta)?|alternativa|opção)[: ]+)?([a-e])[.)]?",
+            first,
+            re.IGNORECASE,
+        )
+        if label:
+            return label[1].upper() + ")"
+
+        # Do not read the article "a" or conjunction "e" in ordinary prose as
+        # a choice. Accept a clearly marked letter, including **Resposta: B**.
+        choices = set(
+            re.findall(
+                r"\*\*(?:(?i:resposta(?: correta)?|alternativa)[: ]+)?([A-E])\.?\*\*",
+                first,
+            )
+        )
+        for line in lines:
+            # The conventional "B)" can also follow an introductory line.
+            choices.update(re.findall(r"\b([A-E])\)", line))
+            if choices:
+                # Conflicting options on the answer line are ambiguous.
+                return choices.pop() + ")" if len(choices) == 1 else ""
+        return ""
+
+
+class BroverbsProverbToHistoryTaskGreedy(_BroverbsTaskGreedy):
     DATASET_NAME = "BRoverbs"
     LOCAL_PATH = "BRoverbs/BRoverbs_proverb_to_history.json"
     JSON_URL = "https://raw.githubusercontent.com/ZanezZephyrs/temp_big_bench_json_tasks/refs/heads/main/tasks/BRoverbs_proverb_to_history/task.json"
@@ -10,7 +49,7 @@ class BroverbsProverbToHistoryTaskGreedy(BigBenchTaskBaseGreedy):
     example_input_prefix = "Provérbio:"
 
 
-class BroverbsHistoryToProverbTaskGreedy(BigBenchTaskBaseGreedy):
+class BroverbsHistoryToProverbTaskGreedy(_BroverbsTaskGreedy):
     DATASET_NAME = "BRoverbs"
     LOCAL_PATH = "BRoverbs/BRoverbs_history_to_proverb.json"
     JSON_URL = "https://raw.githubusercontent.com/ZanezZephyrs/temp_big_bench_json_tasks/refs/heads/main/tasks/BRoverbs_history_to_proverb/task.json"

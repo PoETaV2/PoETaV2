@@ -318,6 +318,11 @@ class BigBenchTaskBaseGreedy(BigBenchJsonTaskBase):
         continuation = rf.greedy_until(ctx, ["\n"])
         return continuation
 
+    @staticmethod
+    def _extract_choice(pred):
+        match = re.search(r"[A-Z]\)", pred)
+        return match.group(0) if match else ""
+
     def process_results(self, doc, results):
 
         pred = results[0].strip()
@@ -326,14 +331,7 @@ class BigBenchTaskBaseGreedy(BigBenchJsonTaskBase):
 
             correct_letter = doc["gold"]
 
-            full_pred = pred
-
-            # search for LETTER) in pred
-            letter_match = re.search(r"[A-Z]\)", pred)
-            if letter_match:
-                regex_pred = letter_match.group(0)
-            else:
-                regex_pred = ""
+            regex_pred = self._extract_choice(pred)
             if pred.lower().strip() == correct_letter.lower().strip():
                 acc = 1
             elif regex_pred.lower().strip() == correct_letter.lower().strip():
